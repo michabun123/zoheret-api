@@ -319,6 +319,17 @@ class ApiFlowTest {
     }
 
     @Test
+    void phoneCheckTellsNewNumbersFromKnownOnes() throws Exception {
+        String known = register("CLIENT", "Noa").get("user").get("phone").asText();
+        String body = "{\"phone\":\"%s\"}";
+        assertThat(call(HttpMethod.POST, "/auth/phone", null, body.formatted(known)).data().get("registered").asBoolean()).isTrue();
+        assertThat(call(HttpMethod.POST, "/auth/phone", null, body.formatted("0" + known.substring(4))).data().get("registered").asBoolean()).isTrue();
+        assertThat(call(HttpMethod.POST, "/auth/phone", null, body.formatted("050-0000009")).data().get("registered").asBoolean()).isFalse();
+        assertThat(call(HttpMethod.POST, "/auth/phone", null, body.formatted("12")).status()).isEqualTo(400);
+        assertThat(call(HttpMethod.POST, "/auth/phone", null, body.formatted("")).status()).isEqualTo(400);
+    }
+
+    @Test
     void clientProfileIsSaved() throws Exception {
         String body = """
                 {"cityCode":"ashdod","address":"Herzl 1","latitude":31.8,"longitude":34.6,"preferredDay":"SUNDAY",

@@ -55,6 +55,7 @@ Base path `/api/v1`. Send `Authorization: Bearer <token>` unless marked *public*
 
 | Method and path | Who | Purpose |
 |---|---|---|
+| POST `/auth/phone` | public | Is this number registered? |
 | POST `/auth/codes` | public | Sends a code to a phone |
 | POST `/auth/register` | public | Needs the code. Returns token and user |
 | POST `/auth/login` | public | Returns token and user |
@@ -76,6 +77,15 @@ Base path `/api/v1`. Send `Authorization: Bearer <token>` unless marked *public*
 | GET `/notifications`, `/notifications/unread-count`; POST `/notifications/read-all` | any | In-app notifications |
 | GET `/push/config` | public | Public VAPID key |
 | POST `/push/subscriptions`, `/push/unsubscribe` | any | Phone notifications for this device |
+
+**Check a number**: `POST /auth/phone`, limited per address like signing in, but counted apart.
+
+```json
+{"phone": "050-1234567"}
+```
+```json
+{"success": true, "message": "Checked", "data": {"registered": true}}
+```
 
 **Send a code**: `POST /auth/codes`. Purpose: `REGISTER RESET_PASSWORD`. The language is used for the message.
 ```json

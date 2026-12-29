@@ -23,6 +23,12 @@ public class AuthController {
         return accounts.settings();
     }
 
+    /** POST, so phone numbers stay out of addresses and access logs, and the request limits apply. */
+    @PostMapping("/phone")
+    public ApiResponse<PhoneResponse> checkPhone(@Valid @RequestBody PhoneRequest request) {
+        return ApiResponse.ok("Checked", accounts.checkPhone(request));
+    }
+
     @PostMapping("/codes")
     public ApiResponse<CodeResponse> sendCode(@Valid @RequestBody CodeRequest request) {
         return ApiResponse.ok("Code sent", accounts.sendCode(request));

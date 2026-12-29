@@ -58,6 +58,12 @@ public class AccountService {
         return new AuthSettings(codes.testMode());
     }
 
+    /** Lets the first page ask a new number for a role and a repeated password, and a known one only for its password. */
+    @Transactional(readOnly = true)
+    public PhoneResponse checkPhone(PhoneRequest request) {
+        return new PhoneResponse(users.existsByPhone(Phones.normalize(request.phone())));
+    }
+
     /** Says openly whether a number is registered: registration has to reveal it anyway, and people mistype numbers. */
     public CodeResponse sendCode(CodeRequest request) {
         String phone = Phones.normalize(request.phone());

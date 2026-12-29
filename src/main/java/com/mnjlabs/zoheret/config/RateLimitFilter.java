@@ -50,6 +50,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (path.equals("/api/v1/auth/codes")) {
             // Every code is a paid message
             bucket = buckets.get("codes:" + address, k -> bucket(limits.codesPerHour(), Duration.ofHours(1)));
+        } else if (path.equals("/api/v1/auth/phone")) {
+            // Counted apart, so that typing a number does not use up sign-in attempts
+            bucket = buckets.get("phone:" + address, k -> bucket(limits.authPerMinute(), Duration.ofMinutes(1)));
         } else if (path.startsWith("/api/v1/auth/")) {
             bucket = buckets.get("auth:" + address, k -> bucket(limits.authPerMinute(), Duration.ofMinutes(1)));
         } else {

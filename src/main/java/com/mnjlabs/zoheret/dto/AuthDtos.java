@@ -35,6 +35,16 @@ public final class AuthDtos {
         }
     }
 
+    public record PhoneRequest(@NotBlank @Size(max = 25) String phone) {
+        @Override
+        public String toString() {
+            return "PhoneRequest[]";
+        }
+    }
+
+    public record PhoneResponse(boolean registered) {
+    }
+
     public record AuthSettings(boolean smsTestMode) {
     }
 
