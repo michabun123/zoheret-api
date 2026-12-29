@@ -117,7 +117,7 @@ public class AccountService {
         AppUser user = new AppUser();
         user.setId(UUID.randomUUID());
         user.setRole(request.role());
-        user.setName(request.name().strip());
+        user.setName(request.name() == null ? "" : request.name().strip());
         user.setPhone(phone);
         user.setWhatsapp(whatsapp);
         user.setPasswordHash(passwords.encode(request.password()));
@@ -162,7 +162,9 @@ public class AccountService {
     @Transactional
     public UserResponse update(UUID userId, UpdateAccountRequest request) {
         AppUser user = find(userId);
-        user.setName(request.name().strip());
+        if (request.name() != null && !request.name().isBlank()) {
+            user.setName(request.name().strip());
+        }
         user.setWhatsapp(Phones.normalizeOr(request.whatsapp(), user.getPhone()));
         user.setUiLanguage(request.uiLanguage());
         return UserResponse.of(user);

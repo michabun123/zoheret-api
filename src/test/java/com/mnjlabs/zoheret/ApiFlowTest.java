@@ -305,6 +305,20 @@ class ApiFlowTest {
     }
 
     @Test
+    void nameMayFollowRegistrationButComesBeforeFirstContact() throws Exception {
+        String newClient = register("CLIENT", "").get("token").asText();
+        assertThat(ask(newClient, SUNDAY, "09:00", "ONE_TIME").code()).isEqualTo("NAME_MISSING");
+        String account = "{\"name\":\"%s\",\"whatsapp\":\"\",\"uiLanguage\":\"RU\"}";
+        assertThat(call(HttpMethod.PUT, "/me", newClient, account.formatted("")).status()).isEqualTo(200);
+        assertThat(call(HttpMethod.PUT, "/me", newClient, account.formatted("Noa")).data().get("name").asText()).isEqualTo("Noa");
+        assertThat(call(HttpMethod.PUT, "/me", newClient, account.formatted(" ")).data().get("name").asText()).isEqualTo("Noa");
+        assertThat(ask(newClient, SUNDAY, "09:00", "ONE_TIME").status()).isEqualTo(201);
+
+        String newCleaner = register("CLEANER", "").get("token").asText();
+        assertThat(saveProfile(newCleaner, 60, 0, true).code()).isEqualTo("NAME_MISSING");
+    }
+
+    @Test
     void clientProfileIsSaved() throws Exception {
         String body = """
                 {"cityCode":"ashdod","address":"Herzl 1","latitude":31.8,"longitude":34.6,"preferredDay":"SUNDAY",

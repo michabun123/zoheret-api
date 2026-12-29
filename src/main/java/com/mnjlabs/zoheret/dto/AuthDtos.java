@@ -38,8 +38,11 @@ public final class AuthDtos {
     public record AuthSettings(boolean smsTestMode) {
     }
 
-    /** BCrypt reads 72 bytes at most, hence the upper limit. An empty WhatsApp means "same as the phone". */
-    public record RegisterRequest(@NotNull Role role, @NotBlank @Size(max = 80) String name,
+    /**
+     * BCrypt reads 72 bytes at most, hence the upper limit. An empty WhatsApp means "same as the phone".
+     * The name may follow later, with the profile.
+     */
+    public record RegisterRequest(@NotNull Role role, @Size(max = 80) String name,
                                   @NotBlank @Size(max = 25) String phone, @Size(max = 25) String whatsapp,
                                   @NotBlank @Size(min = 4, max = 72) String password, @NotNull UiLanguage uiLanguage,
                                   @NotNull @Pattern(regexp = CODE) String code) {
@@ -56,7 +59,8 @@ public final class AuthDtos {
         }
     }
 
-    public record UpdateAccountRequest(@NotBlank @Size(max = 80) String name, @Size(max = 25) String whatsapp,
+    /** An empty name keeps the current one. */
+    public record UpdateAccountRequest(@Size(max = 80) String name, @Size(max = 25) String whatsapp,
                                        @NotNull UiLanguage uiLanguage) {
     }
 

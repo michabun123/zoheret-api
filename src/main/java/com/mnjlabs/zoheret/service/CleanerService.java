@@ -42,6 +42,7 @@ public class CleanerService {
         requireUnique(request.workDays().stream().map(WorkDayDto::dayOfWeek).toList());
         cities.requireKnown(request.cities().stream().map(CityPriceDto::cityCode).toList());
         CleanerProfile p = find(userId);
+        p.getUser().requireName();
         p.setAbout(request.about().strip());
         p.setContactMethod(request.contactMethod());
         p.setContactFrom(request.contactFrom());

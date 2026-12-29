@@ -7,6 +7,7 @@ public enum ErrorCode {
     VALIDATION(HttpStatus.BAD_REQUEST),
     PHONE_INVALID(HttpStatus.BAD_REQUEST),
     PHONE_NOT_SUPPORTED(HttpStatus.BAD_REQUEST),
+    NAME_MISSING(HttpStatus.BAD_REQUEST),
     CODE_WRONG(HttpStatus.BAD_REQUEST),
     CITY_UNKNOWN(HttpStatus.BAD_REQUEST),
     DATE_IN_PAST(HttpStatus.BAD_REQUEST),

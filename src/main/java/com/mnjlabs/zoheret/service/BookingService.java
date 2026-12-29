@@ -46,6 +46,9 @@ public class BookingService {
 
     @Transactional
     public BookingResponse request(UUID clientId, BookingRequest r) {
+        AppUser client = users.findById(clientId)
+                .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED, "This account no longer exists"));
+        client.requireName();
         VisitSeries visit = r.series();
         if (startsInPast(visit)) {
             throw new ApiException(ErrorCode.DATE_IN_PAST, "The date has passed");
@@ -62,8 +65,7 @@ public class BookingService {
         }
         Booking b = new Booking();
         b.setId(UUID.randomUUID());
-        b.setClient(users.findById(clientId)
-                .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED, "This account no longer exists")));
+        b.setClient(client);
         b.setCleaner(cleaner.getUser());
         b.setCityCode(r.cityCode());
         b.setAddress(r.address().strip());

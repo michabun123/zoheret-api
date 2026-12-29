@@ -91,7 +91,7 @@ Base path `/api/v1`. Send `Authorization: Bearer <token>` unless marked *public*
 {"phone": "050-1234567", "code": "123456", "password": "at-least-8"}
 ```
 
-**Register**: `POST /auth/register`
+**Register**: `POST /auth/register`. `name` and `whatsapp` are optional. Without a name, saving a cleaner profile or sending a request answers `NAME_MISSING` until `PUT /me` sets it.
 ```json
 {"role": "CLEANER", "name": "Olena", "phone": "050-1234567", "whatsapp": "", "password": "at-least-8", "uiLanguage": "HE", "code": "123456"}
 ```
