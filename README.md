@@ -2,7 +2,9 @@
 
 ## Overview
 
-Backend of **זוהרת / Zoheret**, which connects independent cleaning ladies with clients. A cleaning lady registers with her languages, cities, price per hour and travel fee for each city, contact preferences and calendar. A client searches by city, time and frequency and sends a request. She gets a notification; when she agrees, both sides see each other's name and phone, and she sees the address on Google Maps.
+Backend of **להזמין ניקיון / Order a Clean**, which connects independent cleaning ladies with clients. A cleaning lady registers with her languages, cities, price per hour and travel fee for each city, contact preferences and calendar. A client searches by city, time and frequency and sends a request. She gets a notification; when she agrees, both sides see each other's name and phone, and she sees the address on Google Maps.
+
+`zoheret` is the internal project name: it stays in folders, packages, the database and image names.
 
 ## Tech stack
 
