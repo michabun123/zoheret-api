@@ -1,0 +1,57 @@
+spring:
+  application:
+    name: zoheret-api
+  config:
+    # Git-ignored file for local secrets such as VAPID keys
+    import: "optional:file:./secrets.local.yml"
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5436/zoheret}
+    username: ${DB_USERNAME:zoheret}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.default_batch_fetch_size: 100
+      # Clock times (09:00) are stored exactly as entered, whatever time zone the server runs in
+      hibernate.type.java_time_use_direct_jdbc: true
+  jackson:
+    default-property-inclusion: always
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  port: ${PORT:8090}
+  shutdown: graceful
+  # Real client address behind nginx / an ingress (used by the rate limiter)
+  forward-headers-strategy: native
+
+management:
+  endpoints.web.exposure.include: health,info
+  endpoint.health.probes.enabled: true
+
+springdoc:
+  swagger-ui.path: /swagger-ui.html
+
+app:
+  zone: Asia/Jerusalem
+  cors-origins: ${CORS_ORIGINS:}
+  jwt:
+    # No default on purpose: the app refuses to start without a secret of 32+ characters
+    secret: ${JWT_SECRET:}
+    ttl: ${JWT_TTL:30d}
+  push:
+    # Empty keys = push is off, notifications are still shown inside the app
+    public-key: ${VAPID_PUBLIC_KEY:}
+    private-key: ${VAPID_PRIVATE_KEY:}
+    subject: ${VAPID_SUBJECT:https://mnjlabs.com}
+    # Only real push services may be called, so a fake subscription cannot make the server call other hosts
+    allowed-hosts:
+      - fcm.googleapis.com
+      - push.services.mozilla.com
+      - push.apple.com
+      - notify.windows.com
+  rate-limit:
+    auth-per-minute: ${RATE_LIMIT_AUTH:20}
+    writes-per-minute: ${RATE_LIMIT_WRITES:60}

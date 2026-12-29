@@ -1,0 +1,32 @@
+# Local database:      docker compose up -d db
+# Database and API:    copy .env.example to .env, then: docker compose --profile full up -d --build
+name: zoheret
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: zoheret
+      POSTGRES_USER: zoheret
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-zoheret}
+    ports: ["127.0.0.1:5436:5432"]
+    volumes: ["zoheret-db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zoheret"]
+      interval: 5s
+      retries: 12
+  api:
+    profiles: ["full"]
+    build: .
+    image: zoheret-api
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/zoheret
+      DB_PASSWORD: ${DB_PASSWORD:-zoheret}
+      JWT_SECRET: ${JWT_SECRET:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+    ports: ["8090:8090"]
+volumes:
+  zoheret-db:

@@ -1,0 +1,49 @@
+# Create the secret first (see secret.example.yaml). PostgreSQL is expected outside the cluster.
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: zoheret-api }
+data:
+  DB_URL: jdbc:postgresql://postgres.example.com:5432/zoheret
+  DB_USERNAME: zoheret
+  VAPID_SUBJECT: https://zoheret.example.com
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: zoheret-api, labels: { app: zoheret-api } }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: zoheret-api } }
+  template:
+    metadata: { labels: { app: zoheret-api } }
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: api
+          image: zoheret-api:latest # replace with your registry and a fixed tag
+          envFrom:
+            - configMapRef: { name: zoheret-api }
+            - secretRef: { name: zoheret-api }
+          ports: [{ containerPort: 8090 }]
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: 8090 }, failureThreshold: 40, periodSeconds: 3 }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: 8090 } }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: 8090 } }
+          resources: { requests: { cpu: 200m, memory: 384Mi }, limits: { memory: 640Mi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: zoheret-api }
+spec:
+  selector: { app: zoheret-api }
+  ports: [{ port: 8090 }]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: zoheret-api }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: zoheret-api } }

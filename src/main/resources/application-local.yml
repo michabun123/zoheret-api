@@ -1,0 +1,9 @@
+# Local development only
+spring:
+  datasource:
+    password: ${DB_PASSWORD:zoheret}
+app:
+  cors-origins: http://localhost:5175
+  jwt:
+    secret: ${JWT_SECRET:local-development-only-secret-0123456789}
+logging.level.com.mnjlabs.zoheret: DEBUG
