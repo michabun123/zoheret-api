@@ -196,6 +196,10 @@ Copy `.env.example` to `.env`, fill in `JWT_SECRET`, then `docker compose --prof
 
 Kosher phones cannot receive SMS. With `MICROPAY_CHANNEL=auto` Micropay calls them and reads the code aloud. This needs their voice service, a voice package and the telephony permission (שירותי טלפוניה) on the token. Without the active voice service, `auto` sends nothing at all, not even SMS.
 
+## AWS
+
+Runs at https://orderaclean.mnjlabs.com together with zoheret-web. Resources, scripts, DNS and the site password: [deploy/aws](deploy/aws/README.md).
+
 ## Kubernetes
 
 Create the secret (see `k8s/secret.example.yaml`), set the database address and image in `k8s/api.yaml`, then `kubectl apply -f k8s/api.yaml`. The manifests have not been run on a cluster yet. Rate limits are counted per replica.
