@@ -52,6 +52,19 @@ app:
       - push.services.mozilla.com
       - push.apple.com
       - notify.windows.com
+  sms:
+    # Required: micropay sends real codes, test shows the code on the screen instead
+    provider: ${SMS_PROVIDER:}
+    # Protects the paid package from being used up by abuse
+    daily-limit: ${SMS_DAILY_LIMIT:300}
+    micropay:
+      token: ${MICROPAY_TOKEN:}
+      # Sender name approved in the Micropay account; empty = their default
+      sender: ${MICROPAY_SENDER:}
+      # auto also phones kosher and landline numbers, but needs the voice service active in the account
+      channel: ${MICROPAY_CHANNEL:sms}
+      url: https://www.micropay.co.il/extApi/sendOtp.php
   rate-limit:
+    codes-per-hour: ${RATE_LIMIT_CODES:20}
     auth-per-minute: ${RATE_LIMIT_AUTH:20}
     writes-per-minute: ${RATE_LIMIT_WRITES:60}

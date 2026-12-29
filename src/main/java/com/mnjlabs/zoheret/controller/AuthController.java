@@ -17,6 +17,22 @@ public class AuthController {
         this.accounts = accounts;
     }
 
+    /** Tells tools such as the demo script whether codes are real messages. */
+    @GetMapping("/settings")
+    public AuthSettings settings() {
+        return accounts.settings();
+    }
+
+    @PostMapping("/codes")
+    public ApiResponse<CodeResponse> sendCode(@Valid @RequestBody CodeRequest request) {
+        return ApiResponse.ok("Code sent", accounts.sendCode(request));
+    }
+
+    @PostMapping("/password-reset")
+    public ApiResponse<SessionResponse> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        return ApiResponse.ok("Password changed", accounts.resetPassword(request));
+    }
+
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<SessionResponse> register(@Valid @RequestBody RegisterRequest request) {

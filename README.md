@@ -41,7 +41,12 @@ zoheret-web ──/api──> controllers ─> services ─> repositories ─> P
 - **Prices are copied** into the request when it is sent, so later changes do not affect it.
 - **Notifications** are saved in the same transaction as the change. The push follows after commit and is best effort.
 - **Kafka is not used yet.** There is one service and no other consumer. `NotificationCreated` is the place to connect it later.
-- **Sign-in** is phone + password with a signed token (JWT, 30 days). Phone ownership is **not verified** yet, because that needs an SMS provider.
+- **Sign-in** is phone + password with a signed token (JWT, 30 days).
+- **Phones are verified by a code** when registering and when choosing a new password, not at each sign-in. The code has 6 digits, works once, for 10 minutes, and locks after 5 wrong tries.
+- **The SMS company is replaceable.** `CodeSender` is the only link to it. `MicropayCodeSender` lets [Micropay](https://site.micropay.co.il/api/otp.php) create, send and check the codes; `TestCodeSender` sends nothing and shows the code on the screen. There is no default provider, so test mode cannot be switched on by forgetting a setting.
+- **Paid messages are protected**: Israeli numbers only, one code a minute and 5 an hour per phone, 20 an hour per address, and a daily limit for the whole app. The counters live in memory: they restart with the server.
+- **A new password signs out all devices.** Tokens issued before `app_user.tokens_valid_from` are refused. This costs one small query per request.
+- **The code request says whether a number is registered.** Registration has to reveal that anyway, and it helps people who mistype.
 
 ## API reference
 
@@ -49,7 +54,11 @@ Base path `/api/v1`. Send `Authorization: Bearer <token>` unless marked *public*
 
 | Method and path | Who | Purpose |
 |---|---|---|
-| POST `/auth/register`, `/auth/login` | public | Returns token and user |
+| POST `/auth/codes` | public | Sends a code to a phone |
+| POST `/auth/register` | public | Needs the code. Returns token and user |
+| POST `/auth/login` | public | Returns token and user |
+| POST `/auth/password-reset` | public | Needs a code. Returns token and user |
+| GET `/auth/settings` | public | `{"smsTestMode": false}` |
 | GET, PUT `/me` | any | Name, WhatsApp, interface language |
 | GET, PUT `/me/cleaner-profile` | cleaner | Languages, cities and prices, hours, contact |
 | GET `/me/calendar?from=&to=` | cleaner | Visits, days off, working hours |
@@ -67,9 +76,23 @@ Base path `/api/v1`. Send `Authorization: Bearer <token>` unless marked *public*
 | GET `/push/config` | public | Public VAPID key |
 | POST `/push/subscriptions`, `/push/unsubscribe` | any | Phone notifications for this device |
 
+**Send a code**: `POST /auth/codes`. Purpose: `REGISTER RESET_PASSWORD`. The language is used for the message.
+```json
+{"phone": "050-1234567", "purpose": "REGISTER", "uiLanguage": "HE"}
+```
+```json
+{"success": true, "message": "Code sent", "data": {"channel": "SMS", "validMinutes": 10, "resendAfterSeconds": 60, "testCode": null}}
+```
+`channel` is `CALL` when the code is read out in a phone call. `testCode` is filled in test mode only.
+
+**New password**: `POST /auth/password-reset` answers like registration.
+```json
+{"phone": "050-1234567", "code": "123456", "password": "at-least-8"}
+```
+
 **Register**: `POST /auth/register`
 ```json
-{"role": "CLEANER", "name": "Olena", "phone": "050-1234567", "whatsapp": "", "password": "at-least-8", "uiLanguage": "HE"}
+{"role": "CLEANER", "name": "Olena", "phone": "050-1234567", "whatsapp": "", "password": "at-least-8", "uiLanguage": "HE", "code": "123456"}
 ```
 ```json
 {"success": true, "message": "Registered", "data": {"token": "eyJ...", "user": {"id": "…", "role": "CLEANER", "name": "Olena", "phone": "+972501234567", "whatsapp": "+972501234567", "uiLanguage": "HE"}}}
@@ -109,7 +132,7 @@ Languages: `HEBREW RUSSIAN ENGLISH UKRAINIAN ROMANIAN GERMAN FRENCH YIDDISH`. Co
 
 | Table | Contents |
 |---|---|
-| `app_user` | Name, phone (unique), WhatsApp, password hash, role, language |
+| `app_user` | Name, phone (unique), WhatsApp, password hash, role, language, `tokens_valid_from` |
 | `cleaner_profile` | About, contact method and hours, visible |
 | `cleaner_language`, `cleaner_city`, `cleaner_work_day`, `cleaner_day_off` | Her languages, prices per city, weekly hours, days off |
 | `client_profile` | Home city, address, location, usual time |
@@ -126,6 +149,12 @@ Languages: `HEBREW RUSSIAN ENGLISH UKRAINIAN ROMANIAN GERMAN FRENCH YIDDISH`. Co
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | local database | PostgreSQL |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | empty | Phone notifications; empty turns them off |
 | `VAPID_SUBJECT` | `https://mnjlabs.com` | Contact shown to push services |
+| `SMS_PROVIDER` | none, required (`test` in the `local` profile) | `micropay` sends real codes; `test` shows them on the screen |
+| `MICROPAY_TOKEN` | empty | Required for `micropay` |
+| `MICROPAY_SENDER` | empty | Sender name approved by Micropay; empty uses their default |
+| `MICROPAY_CHANNEL` | `sms` | `sms`, `vms` (call) or `auto`, see below |
+| `SMS_DAILY_LIMIT` | 300 | Most codes sent in one day |
+| `RATE_LIMIT_CODES` | 20 | Codes per hour per address |
 | `CORS_ORIGINS` | empty | Only if the web app calls this API from another address |
 | `RATE_LIMIT_AUTH`, `RATE_LIMIT_WRITES` | 20, 60 | Requests per minute per address |
 | `PORT` | 8090 | |
@@ -147,6 +176,15 @@ mvn verify                   # tests, on a real PostgreSQL in Docker
 
 Copy `.env.example` to `.env`, fill in `JWT_SECRET`, then `docker compose --profile full up -d --build`.
 
+### Real SMS with Micropay
+
+1. Open an account at Micropay and buy an SMS package.
+2. In their menu, open the account and sub-manager page (ניהול חשבון ותתי מנהלים), then API tokens (טוקנים לממשקים). Create a token with the SMS permission (שירותי סמס).
+3. In `.env`, set `SMS_PROVIDER=micropay` and paste the token after `MICROPAY_TOKEN=`. Git ignores this file; never share it.
+4. Run `docker compose --profile full up -d`.
+
+Kosher phones cannot receive SMS. With `MICROPAY_CHANNEL=auto` Micropay calls them and reads the code aloud. This needs their voice service, a voice package and the telephony permission (שירותי טלפוניה) on the token. Without the active voice service, `auto` sends nothing at all, not even SMS.
+
 ## Kubernetes
 
 Create the secret (see `k8s/secret.example.yaml`), set the database address and image in `k8s/api.yaml`, then `kubectl apply -f k8s/api.yaml`. The manifests have not been run on a cluster yet. Rate limits are counted per replica.
@@ -160,4 +198,8 @@ Create the secret (see `k8s/secret.example.yaml`), set the database address and 
 | 403 `Invalid CORS request` | Add the web address to `CORS_ORIGINS`, or call through the web app's proxy |
 | Log says `VAPID keys are not set` | Phone notifications are off; in-app ones still work |
 | Tests cannot find Docker | Start Docker Desktop |
+| `SMS_PROVIDER must be micropay or test` | Set `SMS_PROVIDER` |
+| `MICROPAY_TOKEN is required` | Paste the token in `.env`, or use `SMS_PROVIDER=test` |
+| "Codes cannot be sent right now", log says `Micropay refused the request` | The log line gives Micropay's reason: token, permission, balance or voice service |
+| Log says `The daily limit of … codes is reached` | Check for abuse, then raise `SMS_DAILY_LIMIT` |
 | 429 on sign-in | Wait a minute, or 15 minutes after 10 wrong passwords |

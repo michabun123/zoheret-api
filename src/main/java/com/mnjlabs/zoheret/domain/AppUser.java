@@ -22,4 +22,6 @@ public class AppUser {
     @Enumerated(EnumType.STRING)
     private UiLanguage uiLanguage;
     private Instant createdAt;
+    /** Older sign-in tokens are refused. Whole seconds, like the time inside a token. */
+    private Instant tokensValidFrom;
 }

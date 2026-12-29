@@ -9,9 +9,12 @@ async function call(method, path, body, token) {
   if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${json.code}`);
   return json.data;
 }
+// Invented numbers may belong to real people, so nothing may be sent to them
+if (!(await (await fetch(`${API}/auth/settings`)).json()).smsTestMode) throw new Error('Demo data needs SMS_PROVIDER=test');
 async function person(role, name, phone) {
   try {
-    return (await call('POST', '/auth/register', { role, name, phone, whatsapp: '', password: 'demo-pass-1', uiLanguage: 'HE' })).token;
+    const { testCode: code } = await call('POST', '/auth/codes', { phone, purpose: 'REGISTER', uiLanguage: 'HE' });
+    return (await call('POST', '/auth/register', { code, role, name, phone, whatsapp: '', password: 'demo-pass-1', uiLanguage: 'HE' })).token;
   } catch (e) {
     if (!e.message.includes('PHONE_TAKEN')) throw e;
     return (await call('POST', '/auth/login', { phone, password: 'demo-pass-1' })).token;

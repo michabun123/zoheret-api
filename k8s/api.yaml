@@ -5,6 +5,8 @@ metadata: { name: zoheret-api }
 data:
   DB_URL: jdbc:postgresql://postgres.example.com:5432/zoheret
   DB_USERNAME: zoheret
+  SMS_PROVIDER: micropay
+  MICROPAY_CHANNEL: sms
   VAPID_SUBJECT: https://zoheret.example.com
 ---
 apiVersion: apps/v1

@@ -6,4 +6,6 @@ app:
   cors-origins: http://localhost:5175
   jwt:
     secret: ${JWT_SECRET:local-development-only-secret-0123456789}
+  sms:
+    provider: ${SMS_PROVIDER:test}
 logging.level.com.mnjlabs.zoheret: DEBUG

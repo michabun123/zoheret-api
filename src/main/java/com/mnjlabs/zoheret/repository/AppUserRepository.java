@@ -12,4 +12,7 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
     Optional<AppUser> findByPhone(String phone);
 
     boolean existsByPhone(String phone);
+
+    @org.springframework.data.jpa.repository.Query("select u.tokensValidFrom from AppUser u where u.id = :id")
+    Optional<java.time.Instant> findTokensValidFrom(UUID id);
 }

@@ -31,7 +31,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** The whole API over a real PostgreSQL: registration, search, request, answer, and who sees what. */
 @SpringBootTest(properties = {"app.jwt.secret=test-secret-test-secret-test-secret", "app.rate-limit.auth-per-minute=10000",
-        "app.rate-limit.writes-per-minute=10000"})
+        "app.rate-limit.writes-per-minute=10000", "app.rate-limit.codes-per-hour=10000", "app.sms.provider=test",
+        "app.sms.daily-limit=10000"})
 @AutoConfigureMockMvc
 @Testcontainers
 class ApiFlowTest {
@@ -234,6 +235,56 @@ class ApiFlowTest {
     }
 
     @Test
+    void registrationNeedsTheCodeFromThatPhone() throws Exception {
+        String phone = nextPhone();
+        String other = nextPhone();
+        assertThat(registerWithCode("CLIENT", "Eve", phone, "password1", "123456").code()).isEqualTo("CODE_WRONG");
+        String code = sendCode(phone, "REGISTER").data().get("testCode").asText();
+        assertThat(sendCode(phone, "REGISTER").code()).as("no second paid message at once").isEqualTo("RATE_LIMITED");
+        assertThat(registerWithCode("CLIENT", "Eve", other, "password1", code).code()).isEqualTo("CODE_WRONG");
+        assertThat(registerWithCode("CLIENT", "Eve", phone, "password1", "12").code()).isEqualTo("VALIDATION");
+        assertThat(registerWithCode("CLIENT", "Eve", phone, "password1", code).status()).isEqualTo(201);
+        assertThat(sendCode(phone, "REGISTER").code()).isEqualTo("PHONE_TAKEN");
+    }
+
+    @Test
+    void codesCannotBeGuessed() throws Exception {
+        String phone = nextPhone();
+        String code = sendCode(phone, "REGISTER").data().get("testCode").asText();
+        for (int i = 0; i < 5; i++) {
+            assertThat(registerWithCode("CLIENT", "Eve", phone, "password1", wrong(code)).code()).isEqualTo("CODE_WRONG");
+        }
+        assertThat(registerWithCode("CLIENT", "Eve", phone, "password1", code).code()).isEqualTo("CODE_LOCKED");
+    }
+
+    @Test
+    void passwordResetSignsOutOtherDevices() throws Exception {
+        String phone = nextPhone();
+        String oldToken = registerRaw("CLIENT", "Dana", phone, "password1").data().get("token").asText();
+        assertThat(get("/me", oldToken).status()).isEqualTo(200);
+        assertThat(sendCode(nextPhone(), "RESET_PASSWORD").code()).isEqualTo("PHONE_UNKNOWN");
+
+        String code = sendCode(phone, "RESET_PASSWORD").data().get("testCode").asText();
+        assertThat(reset(phone, wrong(code), "password2").code()).isEqualTo("CODE_WRONG");
+        assertThat(login(phone, "password1").status()).isEqualTo(200);
+        Thread.sleep(1100); // the time inside a token has whole seconds
+        Reply done = reset(phone, code, "password2");
+        assertThat(done.status()).isEqualTo(200);
+
+        assertThat(get("/me", oldToken).status()).isEqualTo(401);
+        assertThat(get("/me", done.data().get("token").asText()).status()).isEqualTo(200);
+        assertThat(login(phone, "password1").status()).isEqualTo(401);
+        assertThat(login(phone, "password2").status()).isEqualTo(200);
+        assertThat(reset(phone, code, "password3").code()).as("a code works once").isEqualTo("CODE_WRONG");
+    }
+
+    @Test
+    void codesGoToIsraeliPhonesOnly() throws Exception {
+        assertThat(sendCode("+15551234567", "REGISTER").code()).isEqualTo("PHONE_NOT_SUPPORTED");
+        assertThat(get("/auth/settings", null).body().get("smsTestMode").asBoolean()).isTrue();
+    }
+
+    @Test
     void citiesCanBeAddedOnlyOnce() throws Exception {
         String name = letters();
         String code = post("/cities", client, "{\"name\":\"" + name + "\"}").data().get("code").asText();
@@ -297,9 +348,26 @@ class ApiFlowTest {
     }
 
     private Reply registerRaw(String role, String name, String phone, String password) throws Exception {
+        Reply sent = sendCode(phone, "REGISTER");
+        return registerWithCode(role, name, phone, password, sent.status() == 200 ? sent.data().get("testCode").asText() : "000000");
+    }
+
+    private Reply sendCode(String phone, String purpose) throws Exception {
+        return post("/auth/codes", null, "{\"phone\":\"%s\",\"purpose\":\"%s\",\"uiLanguage\":\"HE\"}".formatted(phone, purpose));
+    }
+
+    private static String wrong(String code) {
+        return code.equals("111111") ? "222222" : "111111";
+    }
+
+    private Reply reset(String phone, String code, String password) throws Exception {
+        return post("/auth/password-reset", null, "{\"phone\":\"%s\",\"code\":\"%s\",\"password\":\"%s\"}".formatted(phone, code, password));
+    }
+
+    private Reply registerWithCode(String role, String name, String phone, String password, String code) throws Exception {
         return post("/auth/register", null, """
-                {"role":"%s","name":"%s","phone":"%s","whatsapp":"","password":"%s","uiLanguage":"HE"}"""
-                .formatted(role, name, phone, password));
+                {"role":"%s","name":"%s","phone":"%s","whatsapp":"","password":"%s","uiLanguage":"HE","code":"%s"}"""
+                .formatted(role, name, phone, password, code));
     }
 
     private Reply login(String phone, String password) throws Exception {

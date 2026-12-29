@@ -9,13 +9,40 @@ import com.mnjlabs.zoheret.domain.UiLanguage;
 import java.util.UUID;
 
 public final class AuthDtos {
+    private static final String CODE = "\\d{6}";
+
     private AuthDtos() {
+    }
+
+    public enum CodePurpose { REGISTER, RESET_PASSWORD }
+
+    public record CodeRequest(@NotBlank @Size(max = 25) String phone, @NotNull CodePurpose purpose, @NotNull UiLanguage uiLanguage) {
+        @Override
+        public String toString() {
+            return "CodeRequest[purpose=" + purpose + "]";
+        }
+    }
+
+    /** testCode is filled in test mode only, when no message is really sent. */
+    public record CodeResponse(String channel, int validMinutes, int resendAfterSeconds, String testCode) {
+    }
+
+    public record ResetPasswordRequest(@NotBlank @Size(max = 25) String phone, @NotNull @Pattern(regexp = CODE) String code,
+                                       @NotBlank @Size(min = 8, max = 72) String password) {
+        @Override
+        public String toString() {
+            return "ResetPasswordRequest[]";
+        }
+    }
+
+    public record AuthSettings(boolean smsTestMode) {
     }
 
     /** BCrypt reads 72 bytes at most, hence the upper limit. An empty WhatsApp means "same as the phone". */
     public record RegisterRequest(@NotNull Role role, @NotBlank @Size(max = 80) String name,
                                   @NotBlank @Size(max = 25) String phone, @Size(max = 25) String whatsapp,
-                                  @NotBlank @Size(min = 8, max = 72) String password, @NotNull UiLanguage uiLanguage) {
+                                  @NotBlank @Size(min = 8, max = 72) String password, @NotNull UiLanguage uiLanguage,
+                                  @NotNull @Pattern(regexp = CODE) String code) {
         @Override
         public String toString() {
             return "RegisterRequest[role=" + role + "]";

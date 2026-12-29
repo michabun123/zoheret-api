@@ -81,7 +81,7 @@ class PushSenderTest {
         AppProperties properties = new AppProperties(ZoneId.of("Asia/Jerusalem"), List.of(),
                 new AppProperties.Jwt("x".repeat(32), Duration.ofDays(1)),
                 new AppProperties.Push(point(keys), encode(((ECPrivateKey) keys.getPrivate()).getS(), 32), "https://example.com", List.of()),
-                new AppProperties.RateLimit(1, 1));
+                null, new AppProperties.RateLimit(1, 1, 1));
         return new PushSender(mock(AppUserRepository.class), subscriptions, new ObjectMapper(), properties);
     }
 
