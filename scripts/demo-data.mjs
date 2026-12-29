@@ -1,5 +1,5 @@
 // Fills a LOCAL database with invented people through the API: node scripts/demo-data.mjs
-// Everyone's password is demo-pass-1. Client: 050-9000001, cleaning ladies: 050-9000011 and up.
+// Everyone's password is demo. Client: 050-9000001, cleaning ladies: 050-9000011 and up.
 const API = process.env.API ?? 'http://localhost:8090/api/v1';
 if (!/^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(API)) throw new Error('Demo data is for a local server only');
 
@@ -14,10 +14,17 @@ if (!(await (await fetch(`${API}/auth/settings`)).json()).smsTestMode) throw new
 async function person(role, name, phone) {
   try {
     const { testCode: code } = await call('POST', '/auth/codes', { phone, purpose: 'REGISTER', uiLanguage: 'HE' });
-    return (await call('POST', '/auth/register', { code, role, name, phone, whatsapp: '', password: 'demo-pass-1', uiLanguage: 'HE' })).token;
+    return (await call('POST', '/auth/register', { code, role, name, phone, whatsapp: '', password: 'demo', uiLanguage: 'HE' })).token;
   } catch (e) {
     if (!e.message.includes('PHONE_TAKEN')) throw e;
-    return (await call('POST', '/auth/login', { phone, password: 'demo-pass-1' })).token;
+    try {
+      return (await call('POST', '/auth/login', { phone, password: 'demo' })).token;
+    } catch (wrong) {
+      // Made with another password: choose the demo password again
+      if (!wrong.message.includes('BAD_CREDENTIALS')) throw wrong;
+      const { testCode: code } = await call('POST', '/auth/codes', { phone, purpose: 'RESET_PASSWORD', uiLanguage: 'HE' });
+      return (await call('POST', '/auth/password-reset', { phone, code, password: 'demo' })).token;
+    }
   }
 }
 const days = (names, startTime, endTime) => names.map((dayOfWeek) => ({ dayOfWeek, startTime, endTime }));

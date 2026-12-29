@@ -43,6 +43,7 @@ zoheret-web ──/api──> controllers ─> services ─> repositories ─> P
 - **Kafka is not used yet.** There is one service and no other consumer. `NotificationCreated` is the place to connect it later.
 - **Sign-in** is phone + password with a signed token (JWT, 30 days).
 - **Phones are verified by a code** when registering and when choosing a new password, not at each sign-in. The code has 6 digits, works once, for 10 minutes, and locks after 5 wrong tries.
+- **Passwords** need 8 characters, or 4 in SMS test mode, so that the demo accounts can use `demo`.
 - **The SMS company is replaceable.** `CodeSender` is the only link to it. `MicropayCodeSender` lets [Micropay](https://site.micropay.co.il/api/otp.php) create, send and check the codes; `TestCodeSender` sends nothing and shows the code on the screen. There is no default provider, so test mode cannot be switched on by forgetting a setting.
 - **Paid messages are protected**: Israeli numbers only, one code a minute and 5 an hour per phone, 20 an hour per address, and a daily limit for the whole app. The counters live in memory: they restart with the server.
 - **A new password signs out all devices.** Tokens issued before `app_user.tokens_valid_from` are refused. This costs one small query per request.
@@ -168,7 +169,7 @@ Needs JDK 21, Maven and Docker.
 ```powershell
 docker compose up -d db
 mvn spring-boot:run "-Dspring-boot.run.profiles=local"
-node scripts/demo-data.mjs   # optional invented people, see the file for sign-in details
+node scripts/demo-data.mjs   # optional invented people, password: demo
 mvn verify                   # tests, on a real PostgreSQL in Docker
 ```
 

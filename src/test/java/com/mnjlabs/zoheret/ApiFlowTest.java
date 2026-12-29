@@ -218,7 +218,7 @@ class ApiFlowTest {
         assertThat(registerRaw("CLIENT", "A", phone, "password1").status()).isEqualTo(201);
         assertThat(registerRaw("CLIENT", "A", phone.replace("050", "+972 50-"), "password1").code()).isEqualTo("PHONE_TAKEN");
         assertThat(registerRaw("CLIENT", "A", "12", "password1").code()).isEqualTo("PHONE_INVALID");
-        Reply shortPassword = registerRaw("CLIENT", "A", nextPhone(), "short");
+        Reply shortPassword = registerRaw("CLIENT", "A", nextPhone(), "abc");
         assertThat(shortPassword.status()).isEqualTo(400);
         assertThat(shortPassword.body().at("/fields/password").isMissingNode()).isFalse();
         assertThat(registerRaw("ADMIN", "A", nextPhone(), "password1").status()).isEqualTo(400);

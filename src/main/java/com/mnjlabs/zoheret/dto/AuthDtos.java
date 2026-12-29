@@ -28,7 +28,7 @@ public final class AuthDtos {
     }
 
     public record ResetPasswordRequest(@NotBlank @Size(max = 25) String phone, @NotNull @Pattern(regexp = CODE) String code,
-                                       @NotBlank @Size(min = 8, max = 72) String password) {
+                                       @NotBlank @Size(min = 4, max = 72) String password) {
         @Override
         public String toString() {
             return "ResetPasswordRequest[]";
@@ -41,7 +41,7 @@ public final class AuthDtos {
     /** BCrypt reads 72 bytes at most, hence the upper limit. An empty WhatsApp means "same as the phone". */
     public record RegisterRequest(@NotNull Role role, @NotBlank @Size(max = 80) String name,
                                   @NotBlank @Size(max = 25) String phone, @Size(max = 25) String whatsapp,
-                                  @NotBlank @Size(min = 8, max = 72) String password, @NotNull UiLanguage uiLanguage,
+                                  @NotBlank @Size(min = 4, max = 72) String password, @NotNull UiLanguage uiLanguage,
                                   @NotNull @Pattern(regexp = CODE) String code) {
         @Override
         public String toString() {

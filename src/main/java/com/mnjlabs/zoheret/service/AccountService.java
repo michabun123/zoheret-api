@@ -22,6 +22,7 @@ import java.util.UUID;
 
 @Service
 public class AccountService {
+    private static final int MIN_PASSWORD = 8;
     private static final Logger log = LoggerFactory.getLogger(AccountService.class);
 
     private final AppUserRepository users;
@@ -73,6 +74,7 @@ public class AccountService {
     public SessionResponse register(RegisterRequest request) {
         String phone = Phones.normalize(request.phone());
         String whatsapp = Phones.normalizeOr(request.whatsapp(), phone);
+        requireLongEnough(request.password());
         requireFree(phone);
         codes.verify(phone, request.code());
         return transaction.execute(status -> create(request, phone, whatsapp));
@@ -80,6 +82,7 @@ public class AccountService {
 
     public SessionResponse resetPassword(ResetPasswordRequest request) {
         String phone = Phones.normalize(request.phone());
+        requireLongEnough(request.password());
         codes.verify(phone, request.code());
         SessionResponse session = transaction.execute(status -> {
             AppUser user = users.findByPhone(phone)
@@ -91,6 +94,13 @@ public class AccountService {
         });
         attempts.succeeded(phone);
         return session;
+    }
+
+    /** In test mode anyone can open any account with the code on the screen, so a short demo password weakens nothing. */
+    private void requireLongEnough(String password) {
+        if (password.length() < MIN_PASSWORD && !codes.testMode()) {
+            throw new ApiException(ErrorCode.VALIDATION, "The password needs at least " + MIN_PASSWORD + " characters");
+        }
     }
 
     private void requireFree(String phone) {
