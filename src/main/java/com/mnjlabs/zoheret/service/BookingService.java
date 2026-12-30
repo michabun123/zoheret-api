@@ -113,7 +113,7 @@ public class BookingService {
                 cleanerId);
     }
 
-    /** The client's address for an agreed visit. Until it is given, the client does not see her phone. */
+    /** The client's address for an agreed visit. */
     @Transactional
     public BookingResponse setAddress(UUID clientId, UUID bookingId, AddressRequest r) {
         Booking b = bookings.findById(bookingId).filter(x -> x.getClient().getId().equals(clientId))
@@ -195,8 +195,7 @@ public class BookingService {
         boolean viewerIsClient = b.getClient().getId().equals(viewerId);
         boolean agreed = b.getStatus() == BookingStatus.ACCEPTED;
         boolean addressNeeded = agreed && b.getAddress().isEmpty();
-        boolean contactOpen = agreed && !(viewerIsClient && addressNeeded);
-        ContactResponse contact = !contactOpen ? null : viewerIsClient ? cleanerContact(b.getCleaner()) : clientContact(b.getClient());
+        ContactResponse contact = !agreed ? null : viewerIsClient ? cleanerContact(b.getCleaner()) : clientContact(b.getClient());
         LocationResponse location = agreed || viewerIsClient ? location(b) : null;
         return new BookingResponse(b.getId(), b.getStatus(), b.getCleaner().getName(), b.getCleaner().getId(),
                 b.getCityCode(), b.getStartDate(), b.getStartTime(), b.getDurationMinutes(), b.getFrequency(), b.getNote(),

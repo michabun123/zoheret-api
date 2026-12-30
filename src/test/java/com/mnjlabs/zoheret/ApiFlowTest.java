@@ -120,7 +120,8 @@ class ApiFlowTest {
         assertThat(accepted.at("/contact/name").asText()).isEqualTo("Dana");
         JsonNode waiting = get(path, client).body();
         assertThat(waiting.get("addressNeeded").asBoolean()).isTrue();
-        assertThat(waiting.get("contact").isNull()).as("her phone opens after the address").isTrue();
+        assertThat(waiting.at("/contact/phone").asText()).as("her phone does not wait for the address").startsWith("+97250");
+        assertThat(waiting.at("/contact/whatsapp").asText()).startsWith("+97250");
 
         assertThat(call(HttpMethod.PUT, path + "/address", client, "{\"address\":\" \"}").code()).isEqualTo("VALIDATION");
         assertThat(call(HttpMethod.PUT, path + "/address", cleaner, address).status()).isEqualTo(403);

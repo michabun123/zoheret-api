@@ -33,7 +33,7 @@ zoheret-web ──/api──> controllers ─> services ─> repositories ─> P
                                         └─ after commit ─> PushSender ─> Google / Apple / Mozilla push ─> phone
 ```
 
-- **Privacy lives in one place.** `BookingService.toResponse` decides who sees what. Until she agrees, the client's name, phone and address are not in the response at all. The address is optional in a request and a must once she agrees: until the client gives it, the booking says `addressNeeded` and the client does not see her phone. She sees the client's phone at once, so she can call. Cancelling hides them again. Search never contains phones.
+- **Privacy lives in one place.** `BookingService.toResponse` decides who sees what. Until she agrees, the client's name, phone and address are not in the response at all. The address is optional in a request and a must once she agrees: until the client gives it, the booking says `addressNeeded`. Both sides see each other's phone and WhatsApp as soon as she agrees. Cancelling hides them again. Search never contains phones.
 - **No double booking.** Accepting locks her profile row, then checks for conflicts, so two simultaneous answers cannot both succeed.
 - **Repeating visits** are stored as one row (start + frequency), not as many dates. "Monthly" means every 4 weeks, so the weekday stays the same.
 - **Search** narrows by city in SQL and checks the calendar in Java, using the same rules as booking. This suits hundreds of cleaning ladies per city; beyond that, move the checks into SQL.
@@ -131,7 +131,7 @@ Languages: `HEBREW RUSSIAN ENGLISH UKRAINIAN ROMANIAN GERMAN FRENCH YIDDISH`. Co
 
 The same request while the first is waiting answers 409 `DUPLICATE_REQUEST`; with `"resend": true` it updates the waiting one and notifies her again.
 
-`address`, `latitude` and `longitude` may be left out. After she agrees, `PUT /bookings/{id}/address` with `{"address": "Herzl 1, apt 2", "latitude": null, "longitude": null}` returns the booking with her contact. Before that it answers 409 `STATUS_CHANGED`.
+`address`, `latitude` and `longitude` may be left out. After she agrees, `PUT /bookings/{id}/address` with `{"address": "Herzl 1, apt 2", "latitude": null, "longitude": null}` returns the booking. Before that it answers 409 `STATUS_CHANGED`.
 
 **Agree**: `POST /bookings/{id}/accept` returns the booking, now with the contact and location:
 ```json

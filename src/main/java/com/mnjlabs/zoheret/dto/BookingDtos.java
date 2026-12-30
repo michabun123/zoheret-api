@@ -35,7 +35,7 @@ public final class BookingDtos {
                                  @DecimalMin("-180") @DecimalMax("180") Double longitude) {
     }
 
-    /** Present only while the booking is accepted, and for the client only once the address is given. Contact hours and method exist for the cleaning lady only. */
+    /** Present only while the booking is accepted. Contact hours and method exist for the cleaning lady only. */
     public record ContactResponse(String name, String phone, String whatsapp, ContactMethod preferredMethod,
                                   @JsonFormat(pattern = "HH:mm") LocalTime contactFrom,
                                   @JsonFormat(pattern = "HH:mm") LocalTime contactTo) {
