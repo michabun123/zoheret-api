@@ -33,7 +33,7 @@ zoheret-web ──/api──> controllers ─> services ─> repositories ─> P
                                         └─ after commit ─> PushSender ─> Google / Apple / Mozilla push ─> phone
 ```
 
-- **Privacy lives in one place.** `BookingService.toResponse` decides who sees what. Until she agrees, the client's name, phone and address are not in the response at all. Cancelling hides them again. Search never contains phones.
+- **Privacy lives in one place.** `BookingService.toResponse` decides who sees what. Until she agrees, the client's name, phone and address are not in the response at all. The address is optional in a request and a must once she agrees: until the client gives it, the booking says `addressNeeded` and the client does not see her phone. She sees the client's phone at once, so she can call. Cancelling hides them again. Search never contains phones.
 - **No double booking.** Accepting locks her profile row, then checks for conflicts, so two simultaneous answers cannot both succeed.
 - **Repeating visits** are stored as one row (start + frequency), not as many dates. "Monthly" means every 4 weeks, so the weekday stays the same.
 - **Search** narrows by city in SQL and checks the calendar in Java, using the same rules as booking. This suits hundreds of cleaning ladies per city; beyond that, move the checks into SQL.
@@ -73,6 +73,7 @@ Base path `/api/v1`. Send `Authorization: Bearer <token>` unless marked *public*
 | POST `/bookings` | client | Send a request |
 | GET `/bookings`, `/bookings/{id}` | both sides | Own requests |
 | POST `/bookings/{id}/accept`, `/decline` | cleaner | Answer |
+| PUT `/bookings/{id}/address` | client | Address of an agreed visit; she gets a notification |
 | POST `/bookings/{id}/cancel` | both sides | Cancel, with all repetitions |
 | GET `/notifications`, `/notifications/unread-count`; POST `/notifications/read-all` | any | In-app notifications |
 | GET `/push/config` | public | Public VAPID key |
@@ -127,6 +128,10 @@ Languages: `HEBREW RUSSIAN ENGLISH UKRAINIAN ROMANIAN GERMAN FRENCH YIDDISH`. Co
 {"cleanerId": "…", "cityCode": "ashdod", "address": "Herzl 1", "latitude": null, "longitude": null,
  "startDate": "2027-01-05", "startTime": "09:00", "durationMinutes": 180, "frequency": "WEEKLY", "note": ""}
 ```
+
+The same request while the first is waiting answers 409 `DUPLICATE_REQUEST`; with `"resend": true` it updates the waiting one and notifies her again.
+
+`address`, `latitude` and `longitude` may be left out. After she agrees, `PUT /bookings/{id}/address` with `{"address": "Herzl 1, apt 2", "latitude": null, "longitude": null}` returns the booking with her contact. Before that it answers 409 `STATUS_CHANGED`.
 
 **Agree**: `POST /bookings/{id}/accept` returns the booking, now with the contact and location:
 ```json

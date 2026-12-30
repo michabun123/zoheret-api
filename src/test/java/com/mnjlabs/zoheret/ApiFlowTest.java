@@ -106,6 +106,50 @@ class ApiFlowTest {
     }
 
     @Test
+    void addressIsAskedForOnlyAfterSheAgrees() throws Exception {
+        String path = "/bookings/" + post("/bookings", client, """
+                {"cleanerId":"%s","cityCode":"%s","startDate":"%s","startTime":"09:00","durationMinutes":180,"frequency":"ONE_TIME"}"""
+                .formatted(cleanerId, city, SUNDAY)).data().get("id").asText();
+        String address = "{\"address\":\" Herzl 1, apt 2 \"}";
+        assertThat(get(path, client).body().get("addressNeeded").asBoolean()).isFalse();
+        assertThat(call(HttpMethod.PUT, path + "/address", client, address).code()).isEqualTo("STATUS_CHANGED");
+
+        JsonNode accepted = post(path + "/accept", cleaner, null).data();
+        assertThat(accepted.get("addressNeeded").asBoolean()).isTrue();
+        assertThat(accepted.get("location").isNull()).isTrue();
+        assertThat(accepted.at("/contact/name").asText()).isEqualTo("Dana");
+        JsonNode waiting = get(path, client).body();
+        assertThat(waiting.get("addressNeeded").asBoolean()).isTrue();
+        assertThat(waiting.get("contact").isNull()).as("her phone opens after the address").isTrue();
+
+        assertThat(call(HttpMethod.PUT, path + "/address", client, "{\"address\":\" \"}").code()).isEqualTo("VALIDATION");
+        assertThat(call(HttpMethod.PUT, path + "/address", cleaner, address).status()).isEqualTo(403);
+        String stranger = register("CLIENT", "Eve").get("token").asText();
+        assertThat(call(HttpMethod.PUT, path + "/address", stranger, address).status()).isEqualTo(404);
+
+        JsonNode saved = call(HttpMethod.PUT, path + "/address", client, address).data();
+        assertThat(saved.get("addressNeeded").asBoolean()).isFalse();
+        assertThat(saved.at("/contact/phone").asText()).startsWith("+97250");
+        assertThat(get(path, cleaner).body().at("/location/address").asText()).isEqualTo("Herzl 1, apt 2");
+        assertThat(get("/notifications", cleaner).body().at("/0/type").asText()).isEqualTo("ADDRESS_ADDED");
+    }
+
+    @Test
+    void waitingRequestCanBeSentAgain() throws Exception {
+        String body = """
+                {"cleanerId":"%s","cityCode":"%s","startDate":"%s","startTime":"09:00","durationMinutes":%d,"frequency":"ONE_TIME","resend":%s}""";
+        String id = post("/bookings", client, body.formatted(cleanerId, city, SUNDAY, 180, true)).data().get("id").asText();
+        assertThat(post("/bookings", client, body.formatted(cleanerId, city, SUNDAY, 240, false)).code()).isEqualTo("DUPLICATE_REQUEST");
+
+        Reply again = post("/bookings", client, body.formatted(cleanerId, city, SUNDAY, 240, true));
+        assertThat(again.status()).isEqualTo(201);
+        assertThat(again.data().get("id").asText()).isEqualTo(id);
+        assertThat(get("/bookings", cleaner).body()).hasSize(1);
+        assertThat(get("/bookings/" + id, cleaner).body().get("durationMinutes").asInt()).isEqualTo(240);
+        assertThat(get("/notifications/unread-count", cleaner).body().get("unread").asInt()).isEqualTo(2);
+    }
+
+    @Test
     void searchRespectsTimeDaysOffVisibilityLanguagesAndBookings() throws Exception {
         String at9 = "&date=" + SUNDAY + "&time=09:00&durationMinutes=180";
         assertThat(found("")).isEqualTo(1);

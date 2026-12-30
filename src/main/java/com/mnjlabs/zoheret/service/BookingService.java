@@ -60,15 +60,21 @@ public class BookingService {
         if (!cleaner.worksAt(visit) || isBusy(cleaner.getUserId(), visit)) {
             throw new ApiException(ErrorCode.CLEANER_UNAVAILABLE, "She is not free at this time");
         }
-        if (bookings.countByClientIdAndStatus(clientId, BookingStatus.PENDING) >= MAX_PENDING_PER_CLIENT) {
+        // The same request sent again updates the waiting one and reminds her, instead of making a second one
+        Booking waiting = !r.resend() ? null : bookings.findByClientIdAndCleanerIdAndStartDateAndStartTimeAndStatus(
+                clientId, r.cleanerId(), r.startDate(), r.startTime(), BookingStatus.PENDING).orElse(null);
+        if (waiting == null && bookings.countByClientIdAndStatus(clientId, BookingStatus.PENDING) >= MAX_PENDING_PER_CLIENT) {
             throw new ApiException(ErrorCode.TOO_MANY_PENDING, "Too many requests are waiting for an answer");
         }
-        Booking b = new Booking();
-        b.setId(UUID.randomUUID());
-        b.setClient(client);
-        b.setCleaner(cleaner.getUser());
+        Booking b = waiting != null ? waiting : new Booking();
+        if (waiting == null) {
+            b.setId(UUID.randomUUID());
+            b.setClient(client);
+            b.setCleaner(cleaner.getUser());
+            b.setCreatedAt(clock.instant());
+        }
         b.setCityCode(r.cityCode());
-        b.setAddress(r.address().strip());
+        b.setAddress(r.address() == null ? "" : r.address().strip());
         b.setLatitude(r.latitude());
         b.setLongitude(r.longitude());
         b.setStartDate(r.startDate());
@@ -79,12 +85,11 @@ public class BookingService {
         b.setPricePerHour(price.pricePerHour());
         b.setTransportPrice(price.transportPrice());
         b.setStatus(BookingStatus.PENDING);
-        b.setCreatedAt(clock.instant());
         b.setUpdatedAt(clock.instant());
         // Flushed at once so that the unique index reports a repeated request here, not after the notification
         b = bookings.saveAndFlush(b);
         notifications.notify(b.getCleaner().getId(), NotificationType.NEW_REQUEST, b.getId());
-        log.info("Booking {} requested", b.getId());
+        log.info("Booking {} requested{}", b.getId(), waiting != null ? " again" : "");
         return toResponse(b, clientId);
     }
 
@@ -106,6 +111,23 @@ public class BookingService {
     public BookingResponse decline(UUID cleanerId, UUID bookingId) {
         return change(findPendingFor(cleanerId, bookingId), BookingStatus.DECLINED, NotificationType.REQUEST_DECLINED,
                 cleanerId);
+    }
+
+    /** The client's address for an agreed visit. Until it is given, the client does not see her phone. */
+    @Transactional
+    public BookingResponse setAddress(UUID clientId, UUID bookingId, AddressRequest r) {
+        Booking b = bookings.findById(bookingId).filter(x -> x.getClient().getId().equals(clientId))
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Request not found"));
+        if (b.getStatus() != BookingStatus.ACCEPTED) {
+            throw new ApiException(ErrorCode.STATUS_CHANGED, "The address is given after she agrees");
+        }
+        b.setAddress(r.address().strip());
+        b.setLatitude(r.latitude());
+        b.setLongitude(r.longitude());
+        b.setUpdatedAt(clock.instant());
+        notifications.notify(b.getCleaner().getId(), NotificationType.ADDRESS_ADDED, b.getId());
+        log.info("Booking {} has an address", b.getId());
+        return toResponse(b, clientId);
     }
 
     /** Ends a waiting request or an agreed visit, including all its repetitions. */
@@ -172,13 +194,15 @@ public class BookingService {
     private BookingResponse toResponse(Booking b, UUID viewerId) {
         boolean viewerIsClient = b.getClient().getId().equals(viewerId);
         boolean agreed = b.getStatus() == BookingStatus.ACCEPTED;
-        ContactResponse contact = !agreed ? null : viewerIsClient ? cleanerContact(b.getCleaner()) : clientContact(b.getClient());
+        boolean addressNeeded = agreed && b.getAddress().isEmpty();
+        boolean contactOpen = agreed && !(viewerIsClient && addressNeeded);
+        ContactResponse contact = !contactOpen ? null : viewerIsClient ? cleanerContact(b.getCleaner()) : clientContact(b.getClient());
         LocationResponse location = agreed || viewerIsClient ? location(b) : null;
         return new BookingResponse(b.getId(), b.getStatus(), b.getCleaner().getName(), b.getCleaner().getId(),
                 b.getCityCode(), b.getStartDate(), b.getStartTime(), b.getDurationMinutes(), b.getFrequency(), b.getNote(),
                 b.getPricePerHour(), b.getTransportPrice(),
                 SearchService.visitTotal(b.getPricePerHour(), b.getTransportPrice(), b.getDurationMinutes()),
-                contact, location, b.getCreatedAt());
+                contact, location, addressNeeded, b.getCreatedAt());
     }
 
     private ContactResponse cleanerContact(AppUser u) {
@@ -192,7 +216,11 @@ public class BookingService {
     }
 
     private LocationResponse location(Booking b) {
-        String place = b.getLatitude() != null && b.getLongitude() != null ? b.getLatitude() + "," + b.getLongitude()
+        boolean pinned = b.getLatitude() != null && b.getLongitude() != null;
+        if (!pinned && b.getAddress().isEmpty()) {
+            return null;
+        }
+        String place = pinned ? b.getLatitude() + "," + b.getLongitude()
                 : b.getAddress() + ", " + cities.findById(b.getCityCode()).orElseThrow().getNameHe();
         return new LocationResponse(b.getAddress(), b.getLatitude(), b.getLongitude(),
                 "https://www.google.com/maps/search/?api=1&query=" + URLEncoder.encode(place, StandardCharsets.UTF_8));

@@ -21,6 +21,7 @@ public class Booking {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private AppUser cleaner;
     private String cityCode;
+    /** Empty until the client gives it; required once the cleaning lady agreed. */
     private String address;
     private Double latitude;
     private Double longitude;

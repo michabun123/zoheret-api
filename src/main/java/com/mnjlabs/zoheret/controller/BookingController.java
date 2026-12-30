@@ -54,6 +54,13 @@ public class BookingController {
         return ApiResponse.ok("Declined", bookings.decline(id(token), bookingId));
     }
 
+    @PutMapping("/{bookingId}/address")
+    @PreAuthorize("hasRole('CLIENT')")
+    public ApiResponse<BookingResponse> address(@AuthenticationPrincipal Jwt token, @PathVariable UUID bookingId,
+                                                @Valid @RequestBody AddressRequest request) {
+        return ApiResponse.ok("Address saved", bookings.setAddress(id(token), bookingId, request));
+    }
+
     @PostMapping("/{bookingId}/cancel")
     public ApiResponse<BookingResponse> cancel(@AuthenticationPrincipal Jwt token, @PathVariable UUID bookingId) {
         return ApiResponse.ok("Cancelled", bookings.cancel(id(token), bookingId));

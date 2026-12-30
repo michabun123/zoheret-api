@@ -10,8 +10,10 @@ import org.springframework.data.jpa.repository.Query;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface BookingRepository extends JpaRepository<Booking, UUID> {
@@ -26,6 +28,9 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
             select b from Booking b join fetch b.client join fetch b.cleaner
             where b.cleaner.id in :cleanerIds and b.status in :statuses""")
     List<Booking> findForCleaners(Collection<UUID> cleanerIds, Collection<BookingStatus> statuses);
+
+    Optional<Booking> findByClientIdAndCleanerIdAndStartDateAndStartTimeAndStatus(
+            UUID clientId, UUID cleanerId, LocalDate startDate, LocalTime startTime, BookingStatus status);
 
     long countByClientIdAndStatus(UUID clientId, BookingStatus status);
 
