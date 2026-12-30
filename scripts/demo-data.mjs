@@ -36,6 +36,12 @@ const cleaners = [
   ['רחל', ['HEBREW', 'YIDDISH', 'ENGLISH'], [['bnei-brak', 65, 0], ['jerusalem', 70, 40], ['ashdod', 70, 30]], days(['SUNDAY', 'MONDAY', 'WEDNESDAY'], '08:30', '14:00'), 'PHONE', 'ניקיון לפני שבת וחג, כולל ארונות ומקררים.'],
   ['Nadège', ['FRENCH', 'HEBREW', 'ENGLISH'], [['netanya', 70, 0], ['raanana', 75, 20], ['ashdod', 68, 35]], days([...WEEK, 'FRIDAY'], '08:00', '13:00'), 'SMS', 'Ménage soigné, repassage et organisation.'],
   ['Katrin', ['GERMAN', 'ENGLISH', 'RUSSIAN'], [['haifa', 65, 0], ['nesher', 65, 10]], days(WEEK, '08:00', '18:00'), 'WHATSAPP', 'Punctual and thorough. Offices and private homes.'],
+  ['סבטלנה', ['RUSSIAN', 'HEBREW'], [['ariel', 55, 0], ['rosh-haayin', 60, 20]], days(WEEK, '08:00', '16:00'), 'WHATSAPP', 'גרה באריאל. ניקיון שבועי, חלונות וכביסה.'],
+  ['מיכל', ['HEBREW', 'ENGLISH'], [['ariel', 65, 0]], days(['SUNDAY', 'TUESDAY', 'THURSDAY'], '08:00', '14:00'), 'PHONE', 'סדר וניקיון לבתים עם ילדים. מביאה חומרים ידידותיים לסביבה.'],
+  ['Оксана', ['UKRAINIAN', 'RUSSIAN', 'HEBREW'], [['ariel', 58, 10], ['petah-tikva', 62, 25]], days([...WEEK, 'FRIDAY'], '07:00', '15:00'), 'WHATSAPP', 'Уборка квартир и домов, генеральная уборка, глажка.'],
+  ['Elena', ['ROMANIAN', 'HEBREW', 'ENGLISH'], [['ariel', 60, 15], ['tel-aviv', 75, 30]], days(['MONDAY', 'WEDNESDAY', 'FRIDAY'], '08:00', '13:00'), 'SMS', 'Careful with details. Kitchens and bathrooms are my speciality.'],
+  ['יעל', ['HEBREW', 'FRENCH'], [['ariel', 70, 0], ['rosh-haayin', 70, 15]], days(['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY'], '09:00', '17:00'), 'WHATSAPP', 'ניקיון יסודי לפני חג ואחרי שיפוץ.'],
+  ['Galina', ['RUSSIAN', 'GERMAN', 'HEBREW'], [['ariel', 50, 20]], days(['TUESDAY', 'THURSDAY'], '08:00', '18:00'), 'PHONE', 'Работаю быстро и аккуратно. Есть опыт уборки офисов.'],
 ];
 for (const [i, [name, languages, cities, workDays, contactMethod, about]] of cleaners.entries()) {
   const token = await person('CLEANER', name, `05090000${11 + i}`);

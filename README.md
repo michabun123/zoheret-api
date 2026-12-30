@@ -184,7 +184,7 @@ Needs JDK 21, Maven and Docker.
 ```powershell
 docker compose up -d db
 mvn spring-boot:run "-Dspring-boot.run.profiles=local"
-node scripts/demo-data.mjs   # optional invented people, password: demo
+node scripts/demo-data.mjs   # optional: 12 invented cleaning ladies (4 in Ashdod, 6 in Ariel) and 1 client, password: demo
 mvn verify                   # tests, on a real PostgreSQL in Docker
 ```
 
