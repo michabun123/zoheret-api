@@ -171,6 +171,9 @@ class ApiFlowTest {
         JsonNode found = get("/cleaners?city=" + city, null).body().at("/0/cleaner/rating");
         assertThat(found.get("average").asDouble()).isEqualTo(4.0);
         assertThat(found.get("count").asInt()).as("a changed rating counts once").isEqualTo(1);
+        assertThat(get("/cleaners?minRating=4&city=" + city, null).body()).hasSize(1);
+        assertThat(get("/cleaners?minRating=4.5&city=" + city, null).body()).isEmpty();
+        assertThat(get("/cleaners?minRating=6&city=" + city, null).code()).isEqualTo("VALIDATION");
         assertThat(get("/me/rating", client).body().get("average").asDouble()).isEqualTo(5.0);
         JsonNode listed = get("/bookings", cleaner).body().get(0);
         assertThat(listed.get("myRating").asInt()).isEqualTo(5);

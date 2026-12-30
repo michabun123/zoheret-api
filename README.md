@@ -122,7 +122,7 @@ Base path `/api/v1`. Send `Authorization: Bearer <token>` unless marked *public*
 ```
 Languages: `HEBREW RUSSIAN ENGLISH UKRAINIAN ROMANIAN GERMAN FRENCH YIDDISH`. Contact: `PHONE WHATSAPP SMS`.
 
-**Search**: `GET /cleaners?city=ashdod&date=2027-01-05&time=09:00&durationMinutes=180&frequency=WEEKLY&languages=RUSSIAN`. Only `city` is required. Frequency: `ONE_TIME WEEKLY BIWEEKLY MONTHLY`.
+**Search**: `GET /cleaners?city=ashdod&date=2027-01-05&time=09:00&durationMinutes=180&frequency=WEEKLY&languages=RUSSIAN&minRating=4`. Only `city` is required. `minRating` (0–5) leaves out those with a lower average or no ratings. Frequency: `ONE_TIME WEEKLY BIWEEKLY MONTHLY`.
 ```json
 [{"cleaner": {"id": "…", "name": "Olena", "about": "", "languages": ["HEBREW"], "cities": [], "workDays": []}, "pricePerHour": 60, "transportPrice": 20, "visitTotal": 200}]
 ```

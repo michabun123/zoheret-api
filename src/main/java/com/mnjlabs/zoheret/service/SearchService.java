@@ -36,9 +36,12 @@ public class SearchService {
         this.clock = clock;
     }
 
-    /** Without date and time the search shows everyone in the city; the language filter matches any of the given ones. */
+    /**
+     * Without date and time the search shows everyone in the city; the language filter matches any of the given ones.
+     * minRating is compared with the average as it is shown; 0 means any, also without ratings.
+     */
     public record Criteria(String cityCode, LocalDate date, LocalTime time, int durationMinutes, Frequency frequency,
-                           Set<Language> languages) {
+                           Set<Language> languages, double minRating) {
     }
 
     @Transactional(readOnly = true)
@@ -54,7 +57,9 @@ public class SearchService {
                     : found.stream().filter(p -> worksOn(p, c.date())).toList();
         }
         Map<UUID, RatingSummary> stars = ratings.of(found.stream().map(CleanerProfile::getUserId).toList());
-        return found.stream().map(p -> toResult(p, c, stars.getOrDefault(p.getUserId(), RatingSummary.NONE))).sorted(Comparator.comparingInt(SearchResultResponse::visitTotal)
+        return found.stream().map(p -> toResult(p, c, stars.getOrDefault(p.getUserId(), RatingSummary.NONE)))
+                .filter(r -> r.cleaner().rating().average() >= c.minRating())
+                .sorted(Comparator.comparingInt(SearchResultResponse::visitTotal)
                 .thenComparingInt(SearchResultResponse::pricePerHour).thenComparing(r -> r.cleaner().name())).limit(MAX_RESULTS).toList();
     }
 
