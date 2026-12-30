@@ -9,6 +9,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 import com.mnjlabs.zoheret.dto.BookingDtos.*;
+import com.mnjlabs.zoheret.dto.RatingDtos.RatingRequest;
 import com.mnjlabs.zoheret.service.BookingService;
 
 import java.util.List;
@@ -59,6 +60,13 @@ public class BookingController {
     public ApiResponse<BookingResponse> address(@AuthenticationPrincipal Jwt token, @PathVariable UUID bookingId,
                                                 @Valid @RequestBody AddressRequest request) {
         return ApiResponse.ok("Address saved", bookings.setAddress(id(token), bookingId, request));
+    }
+
+    /** Stars for the other side; sending again changes them. */
+    @PutMapping("/{bookingId}/rating")
+    public ApiResponse<BookingResponse> rate(@AuthenticationPrincipal Jwt token, @PathVariable UUID bookingId,
+                                             @Valid @RequestBody RatingRequest request) {
+        return ApiResponse.ok("Rating saved", bookings.rate(id(token), bookingId, request.stars()));
     }
 
     @PostMapping("/{bookingId}/cancel")

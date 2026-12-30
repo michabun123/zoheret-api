@@ -7,6 +7,7 @@ import com.mnjlabs.zoheret.domain.CityPrice;
 import com.mnjlabs.zoheret.domain.ContactMethod;
 import com.mnjlabs.zoheret.domain.Language;
 import com.mnjlabs.zoheret.domain.WorkDay;
+import com.mnjlabs.zoheret.dto.RatingDtos.RatingSummary;
 import jakarta.validation.Valid;
 
 import java.time.DayOfWeek;
@@ -67,7 +68,8 @@ public final class CleanerDtos {
 
     /** What anyone can see in search: no phone and no WhatsApp. */
     public record PublicCleanerResponse(UUID id, String name, String about, Set<Language> languages,
-                                        List<CityPriceDto> cities, List<WorkDayDto> workDays) {
+                                        List<CityPriceDto> cities, List<WorkDayDto> workDays,
+                                        RatingSummary rating) {
     }
 
     public record SearchResultResponse(PublicCleanerResponse cleaner, int pricePerHour, int transportPrice,

@@ -10,6 +10,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import com.mnjlabs.zoheret.dto.AuthDtos.*;
 import com.mnjlabs.zoheret.dto.CleanerDtos.*;
 import com.mnjlabs.zoheret.dto.ClientDtos.ClientProfileDto;
+import com.mnjlabs.zoheret.dto.RatingDtos.RatingSummary;
 import com.mnjlabs.zoheret.service.*;
 
 import java.time.LocalDate;
@@ -23,11 +24,14 @@ public class MeController {
     private final AccountService accounts;
     private final CleanerService cleaners;
     private final ClientService clients;
+    private final RatingService ratings;
 
-    public MeController(AccountService accounts, CleanerService cleaners, ClientService clients) {
+    public MeController(AccountService accounts, CleanerService cleaners, ClientService clients,
+                        RatingService ratings) {
         this.accounts = accounts;
         this.cleaners = cleaners;
         this.clients = clients;
+        this.ratings = ratings;
     }
 
     @GetMapping
@@ -38,6 +42,11 @@ public class MeController {
     @PutMapping
     public ApiResponse<UserResponse> update(@AuthenticationPrincipal Jwt token, @Valid @RequestBody UpdateAccountRequest request) {
         return ApiResponse.ok("Saved", accounts.update(id(token), request));
+    }
+
+    @GetMapping("/rating")
+    public RatingSummary rating(@AuthenticationPrincipal Jwt token) {
+        return ratings.of(id(token));
     }
 
     @GetMapping("/cleaner-profile")

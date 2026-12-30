@@ -2,6 +2,7 @@ package com.mnjlabs.zoheret.service;
 
 import com.mnjlabs.zoheret.domain.*;
 import com.mnjlabs.zoheret.dto.BookingDtos.*;
+import com.mnjlabs.zoheret.dto.RatingDtos.RatingSummary;
 import com.mnjlabs.zoheret.exception.ApiException;
 import com.mnjlabs.zoheret.exception.ErrorCode;
 import com.mnjlabs.zoheret.repository.*;
@@ -18,6 +19,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** Life of a request: sent by a client, answered by the cleaning lady, cancelled by either side. */
@@ -32,15 +34,18 @@ public class BookingService {
     private final AppUserRepository users;
     private final CityRepository cities;
     private final NotificationService notifications;
+    private final RatingService ratings;
     private final Clock clock;
 
     public BookingService(BookingRepository bookings, CleanerProfileRepository cleaners, AppUserRepository users,
-                          CityRepository cities, NotificationService notifications, Clock clock) {
+                          CityRepository cities, NotificationService notifications, RatingService ratings,
+                          Clock clock) {
         this.bookings = bookings;
         this.cleaners = cleaners;
         this.users = users;
         this.cities = cities;
         this.notifications = notifications;
+        this.ratings = ratings;
         this.clock = clock;
     }
 
@@ -104,6 +109,7 @@ public class BookingService {
         if (isBusy(cleanerId, b.series())) {
             throw new ApiException(ErrorCode.TIME_CONFLICT, "You already agreed to another visit at this time");
         }
+        b.setAcceptedAt(clock.instant());
         return change(b, BookingStatus.ACCEPTED, NotificationType.REQUEST_ACCEPTED, cleanerId);
     }
 
@@ -130,6 +136,18 @@ public class BookingService {
         return toResponse(b, clientId);
     }
 
+    /** Either side rates the other once a visit took place. */
+    @Transactional
+    public BookingResponse rate(UUID userId, UUID bookingId, int stars) {
+        Booking b = find(userId, bookingId);
+        if (!b.firstVisitDone(clock)) {
+            throw new ApiException(ErrorCode.RATING_NOT_OPEN, "Rating opens after the first visit");
+        }
+        ratings.save(bookingId, userId, otherSide(b, userId), stars);
+        log.info("Booking {} was rated", bookingId);
+        return toResponse(b, userId);
+    }
+
     /** Ends a waiting request or an agreed visit, including all its repetitions. */
     @Transactional
     public BookingResponse cancel(UUID userId, UUID bookingId) {
@@ -143,7 +161,10 @@ public class BookingService {
 
     @Transactional(readOnly = true)
     public List<BookingResponse> list(UUID userId) {
-        return bookings.findForUser(userId, PageRequest.of(0, MAX_LISTED)).stream().map(b -> toResponse(b, userId)).toList();
+        List<Booking> found = bookings.findForUser(userId, PageRequest.of(0, MAX_LISTED));
+        Map<UUID, Integer> given = ratings.givenBy(userId, found.stream().map(Booking::getId).toList());
+        Map<UUID, RatingSummary> others = ratings.of(found.stream().map(b -> otherSide(b, userId)).distinct().toList());
+        return found.stream().map(b -> toResponse(b, userId, given, others)).toList();
     }
 
     @Transactional(readOnly = true)
@@ -161,8 +182,7 @@ public class BookingService {
     private BookingResponse change(Booking b, BookingStatus status, NotificationType type, UUID actorId) {
         b.setStatus(status);
         b.setUpdatedAt(clock.instant());
-        UUID other = b.getClient().getId().equals(actorId) ? b.getCleaner().getId() : b.getClient().getId();
-        notifications.notify(other, type, b.getId());
+        notifications.notify(otherSide(b, actorId), type, b.getId());
         log.info("Booking {} is now {}", b.getId(), status);
         return toResponse(b, actorId);
     }
@@ -181,6 +201,10 @@ public class BookingService {
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Request not found"));
     }
 
+    private static UUID otherSide(Booking b, UUID userId) {
+        return b.getClient().getId().equals(userId) ? b.getCleaner().getId() : b.getClient().getId();
+    }
+
     private boolean isBusy(UUID cleanerId, VisitSeries visit) {
         return bookings.findForCleaners(List.of(cleanerId), List.of(BookingStatus.ACCEPTED)).stream()
                 .anyMatch(b -> b.series().conflictsWith(visit));
@@ -190,8 +214,12 @@ public class BookingService {
         return visit.startDate().atTime(visit.startTime()).isBefore(LocalDateTime.now(clock));
     }
 
-    /** The privacy rule of the whole application: phones, client name and address open only after "yes". */
     private BookingResponse toResponse(Booking b, UUID viewerId) {
+        return toResponse(b, viewerId, ratings.givenBy(viewerId, List.of(b.getId())), ratings.of(List.of(otherSide(b, viewerId))));
+    }
+
+    /** The privacy rule of the whole application: phones, client name and address open only after "yes". */
+    private BookingResponse toResponse(Booking b, UUID viewerId, Map<UUID, Integer> given, Map<UUID, RatingSummary> others) {
         boolean viewerIsClient = b.getClient().getId().equals(viewerId);
         boolean agreed = b.getStatus() == BookingStatus.ACCEPTED;
         boolean addressNeeded = agreed && b.getAddress().isEmpty();
@@ -201,7 +229,8 @@ public class BookingService {
                 b.getCityCode(), b.getStartDate(), b.getStartTime(), b.getDurationMinutes(), b.getFrequency(), b.getNote(),
                 b.getPricePerHour(), b.getTransportPrice(),
                 SearchService.visitTotal(b.getPricePerHour(), b.getTransportPrice(), b.getDurationMinutes()),
-                contact, location, addressNeeded, b.getCreatedAt());
+                contact, location, addressNeeded, b.firstVisitDone(clock),
+                given.get(b.getId()), others.getOrDefault(otherSide(b, viewerId), RatingSummary.NONE), b.getCreatedAt());
     }
 
     private ContactResponse cleanerContact(AppUser u) {

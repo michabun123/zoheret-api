@@ -2,6 +2,7 @@ package com.mnjlabs.zoheret.service;
 
 import com.mnjlabs.zoheret.domain.*;
 import com.mnjlabs.zoheret.dto.CleanerDtos.*;
+import com.mnjlabs.zoheret.dto.RatingDtos.RatingSummary;
 import com.mnjlabs.zoheret.exception.ApiException;
 import com.mnjlabs.zoheret.exception.ErrorCode;
 import com.mnjlabs.zoheret.repository.BookingRepository;
@@ -88,9 +89,9 @@ public class CleanerService {
         find(userId).getDaysOff().remove(day);
     }
 
-    static PublicCleanerResponse toPublic(CleanerProfile p) {
+    static PublicCleanerResponse toPublic(CleanerProfile p, RatingSummary rating) {
         return new PublicCleanerResponse(p.getUserId(), p.getUser().getName(), p.getAbout(),
-                new TreeSet<>(p.getLanguages()), cityPrices(p), workDays(p));
+                new TreeSet<>(p.getLanguages()), cityPrices(p), workDays(p), rating);
     }
 
     private static CleanerProfileResponse toResponse(CleanerProfile p) {

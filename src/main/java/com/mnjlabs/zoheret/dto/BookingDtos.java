@@ -7,6 +7,7 @@ import com.mnjlabs.zoheret.domain.BookingStatus;
 import com.mnjlabs.zoheret.domain.ContactMethod;
 import com.mnjlabs.zoheret.domain.Frequency;
 import com.mnjlabs.zoheret.domain.VisitSeries;
+import com.mnjlabs.zoheret.dto.RatingDtos.RatingSummary;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -48,11 +49,13 @@ public final class BookingDtos {
     /**
      * cleanerName is public (it is shown in search); the client's name is only in contact.
      * addressNeeded: she agreed, and the client still has to give the address.
+     * otherRating: average of the other side, so that she can see it before she answers.
      */
     public record BookingResponse(UUID id, BookingStatus status, String cleanerName, UUID cleanerId, String cityCode,
                                   LocalDate startDate, @JsonFormat(pattern = "HH:mm") LocalTime startTime,
                                   int durationMinutes, Frequency frequency, String note, int pricePerHour,
                                   int transportPrice, int visitTotal, ContactResponse contact,
-                                  LocationResponse location, boolean addressNeeded, Instant createdAt) {
+                                  LocationResponse location, boolean addressNeeded, boolean canRate,
+                                  Integer myRating, RatingSummary otherRating, Instant createdAt) {
     }
 }

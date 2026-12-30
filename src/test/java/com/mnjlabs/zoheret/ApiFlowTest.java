@@ -151,6 +151,49 @@ class ApiFlowTest {
     }
 
     @Test
+    void bothSidesRateEachOtherAfterTheVisit() throws Exception {
+        String id = ask(SUNDAY, "09:00", "WEEKLY").data().get("id").asText();
+        String path = "/bookings/" + id;
+        assertThat(rate(path, client, 5).code()).as("not agreed").isEqualTo("RATING_NOT_OPEN");
+        post(path + "/accept", cleaner, null);
+        assertThat(get(path, client).body().get("canRate").asBoolean()).isFalse();
+        assertThat(rate(path, client, 5).code()).as("not visited yet").isEqualTo("RATING_NOT_OPEN");
+
+        database.update("update booking set start_date = current_date - 7 where id = ?::uuid", id);
+        assertThat(get(path, client).body().get("canRate").asBoolean()).isTrue();
+        assertThat(rate(path, client, 0).code()).isEqualTo("VALIDATION");
+        assertThat(rate(path, client, 6).code()).isEqualTo("VALIDATION");
+        assertThat(rate(path, register("CLIENT", "Eve").get("token").asText(), 1).status()).isEqualTo(404);
+        assertThat(rate(path, client, 2).data().get("myRating").asInt()).isEqualTo(2);
+        assertThat(rate(path, client, 4).data().get("myRating").asInt()).isEqualTo(4);
+        assertThat(rate(path, cleaner, 5).data().at("/otherRating/average").asDouble()).isEqualTo(5.0);
+
+        JsonNode found = get("/cleaners?city=" + city, null).body().at("/0/cleaner/rating");
+        assertThat(found.get("average").asDouble()).isEqualTo(4.0);
+        assertThat(found.get("count").asInt()).as("a changed rating counts once").isEqualTo(1);
+        assertThat(get("/me/rating", client).body().get("average").asDouble()).isEqualTo(5.0);
+        JsonNode listed = get("/bookings", cleaner).body().get(0);
+        assertThat(listed.get("myRating").asInt()).isEqualTo(5);
+        assertThat(listed.at("/otherRating/count").asInt()).isEqualTo(1);
+
+        post(path + "/cancel", cleaner, null);
+        assertThat(rate(path, client, 1).status()).as("cancelling later does not avoid a rating").isEqualTo(200);
+    }
+
+    @Test
+    void visitCancelledInAdvanceCannotBeRated() throws Exception {
+        String id = ask(SUNDAY, "09:00", "ONE_TIME").data().get("id").asText();
+        post("/bookings/" + id + "/accept", cleaner, null);
+        post("/bookings/" + id + "/cancel", client, null);
+        database.update("update booking set start_date = current_date - 1, updated_at = now() - interval '3 days' where id = ?::uuid", id);
+        assertThat(rate("/bookings/" + id, client, 1).code()).isEqualTo("RATING_NOT_OPEN");
+    }
+
+    private Reply rate(String path, String who, int stars) throws Exception {
+        return call(HttpMethod.PUT, path + "/rating", who, "{\"stars\":" + stars + "}");
+    }
+
+    @Test
     void searchRespectsTimeDaysOffVisibilityLanguagesAndBookings() throws Exception {
         String at9 = "&date=" + SUNDAY + "&time=09:00&durationMinutes=180";
         assertThat(found("")).isEqualTo(1);

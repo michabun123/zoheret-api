@@ -23,6 +23,7 @@ src/main/java/com/mnjlabs/zoheret
   exception/    error codes and the single error handler
 src/main/resources/db/migration   Flyway schema and city list
 scripts/demo-data.mjs             invented people for a local server
+scripts/demo-ratings.sql          past visits and stars between them
 k8s/                              Kubernetes manifests
 ```
 
@@ -41,6 +42,7 @@ zoheret-web ──/api──> controllers ─> services ─> repositories ─> P
 - **Prices are copied** into the request when it is sent, so later changes do not affect it.
 - **Notifications** are saved in the same transaction as the change. The push follows after commit and is best effort.
 - **Kafka is not used yet.** There is one service and no other consumer. `NotificationCreated` is the place to connect it later.
+- **Ratings** open for both sides when the first agreed visit has ended, and stay open if someone cancels after it, so cancelling does not avoid a bad rating. `booking.accepted_at` tells a real visit from a cancelled request. Only averages are shown, never who gave what. She sees the client's average before she answers.
 - **Sign-in** is phone + password with a signed token (JWT, 30 days).
 - **Phones are verified by a code** when registering and when choosing a new password, not at each sign-in. The code has 6 digits, works once, for 10 minutes, and locks after 5 wrong tries.
 - **Passwords** need 8 characters, or 4 in SMS test mode, so that the demo accounts can use `demo`.
@@ -65,6 +67,7 @@ Base path `/api/v1`. Send `Authorization: Bearer <token>` unless marked *public*
 | GET, PUT `/me/cleaner-profile` | cleaner | Languages, cities and prices, hours, contact |
 | GET `/me/calendar?from=&to=` | cleaner | Visits, days off, working hours |
 | POST `/me/days-off`, DELETE `/me/days-off/{day}` | cleaner | Days off |
+| GET `/me/rating` | any | Own average and count |
 | GET, PUT `/me/client-profile` | client | Home and usual time |
 | GET `/cities` | public | City list in three languages |
 | POST `/cities` | any | Add a missing city |
@@ -74,6 +77,7 @@ Base path `/api/v1`. Send `Authorization: Bearer <token>` unless marked *public*
 | GET `/bookings`, `/bookings/{id}` | both sides | Own requests |
 | POST `/bookings/{id}/accept`, `/decline` | cleaner | Answer |
 | PUT `/bookings/{id}/address` | client | Address of an agreed visit; she gets a notification |
+| PUT `/bookings/{id}/rating` | both sides | 1–5 stars for the other side, after the first visit; can be changed |
 | POST `/bookings/{id}/cancel` | both sides | Cancel, with all repetitions |
 | GET `/notifications`, `/notifications/unread-count`; POST `/notifications/read-all` | any | In-app notifications |
 | GET `/push/config` | public | Public VAPID key |
@@ -139,6 +143,8 @@ The same request while the first is waiting answers 409 `DUPLICATE_REQUEST`; wit
  "location": {"address": "Herzl 1", "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=…"}}}
 ```
 
+**Rate**: `PUT /bookings/{id}/rating` with `{"stars": 5}` returns the booking. Before the first visit has ended it answers 409 `RATING_NOT_OPEN`. Bookings contain `canRate`, `myRating` and `otherRating` (`{"average": 4.7, "count": 3}`); search results contain `cleaner.rating`.
+
 **Errors** always look like this; the frontend translates `code` (full list in `ErrorCode.java`):
 ```json
 {"status": 409, "error": "Conflict", "code": "TIME_CONFLICT", "message": "…", "fields": {}, "timestamp": "…"}
@@ -153,6 +159,7 @@ The same request while the first is waiting answers 409 `DUPLICATE_REQUEST`; wit
 | `cleaner_language`, `cleaner_city`, `cleaner_work_day`, `cleaner_day_off` | Her languages, prices per city, weekly hours, days off |
 | `client_profile` | Home city, address, location, usual time |
 | `booking` | Request or agreed visit, with its price at that time |
+| `rating` | Stars from one side of a booking to the other, one for each side |
 | `notification`, `push_subscription` | Messages, and devices that receive them |
 | `city` | Names in Hebrew, Russian, English; `added_by` is set for cities added in the app |
 
@@ -185,6 +192,7 @@ Needs JDK 21, Maven and Docker.
 docker compose up -d db
 mvn spring-boot:run "-Dspring-boot.run.profiles=local"
 node scripts/demo-data.mjs   # optional: 12 invented cleaning ladies (4 in Ashdod, 6 in Ariel) and 1 client, password: demo
+docker exec -i zoheret-db-1 psql -U zoheret --single-transaction -f - < scripts/demo-ratings.sql   # optional, in Git Bash: past visits with stars
 mvn verify                   # tests, on a real PostgreSQL in Docker
 ```
 

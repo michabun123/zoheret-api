@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -38,11 +39,20 @@ public class Booking {
     private BookingStatus status;
     private Instant createdAt;
     private Instant updatedAt;
+    /** Empty while she has not agreed; kept after a cancellation. */
+    private Instant acceptedAt;
     @Version
     private long version;
 
     public VisitSeries series() {
         return new VisitSeries(startDate, startTime, durationMinutes, frequency);
+    }
+
+    /** A visit took place: it was agreed, its end has passed, and it was not cancelled before that. */
+    public boolean firstVisitDone(Clock clock) {
+        Instant end = startDate.atTime(startTime).plusMinutes(durationMinutes).atZone(clock.getZone()).toInstant();
+        boolean cancelledBefore = status == BookingStatus.CANCELLED && updatedAt.isBefore(end);
+        return acceptedAt != null && !cancelledBefore && !clock.instant().isBefore(end);
     }
 
     public boolean involves(UUID userId) {

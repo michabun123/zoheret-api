@@ -2,6 +2,7 @@ package com.mnjlabs.zoheret.service;
 
 import com.mnjlabs.zoheret.domain.*;
 import com.mnjlabs.zoheret.dto.CleanerDtos.*;
+import com.mnjlabs.zoheret.dto.RatingDtos.RatingSummary;
 import com.mnjlabs.zoheret.exception.ApiException;
 import com.mnjlabs.zoheret.exception.ErrorCode;
 import com.mnjlabs.zoheret.repository.BookingRepository;
@@ -25,11 +26,13 @@ public class SearchService {
 
     private final CleanerProfileRepository cleaners;
     private final BookingRepository bookings;
+    private final RatingService ratings;
     private final Clock clock;
 
-    public SearchService(CleanerProfileRepository cleaners, BookingRepository bookings, Clock clock) {
+    public SearchService(CleanerProfileRepository cleaners, BookingRepository bookings, RatingService ratings, Clock clock) {
         this.cleaners = cleaners;
         this.bookings = bookings;
+        this.ratings = ratings;
         this.clock = clock;
     }
 
@@ -50,13 +53,14 @@ public class SearchService {
             found = c.time() != null ? freeAt(found, new VisitSeries(c.date(), c.time(), c.durationMinutes(), c.frequency()))
                     : found.stream().filter(p -> worksOn(p, c.date())).toList();
         }
-        return found.stream().map(p -> toResult(p, c)).sorted(Comparator.comparingInt(SearchResultResponse::visitTotal)
+        Map<UUID, RatingSummary> stars = ratings.of(found.stream().map(CleanerProfile::getUserId).toList());
+        return found.stream().map(p -> toResult(p, c, stars.getOrDefault(p.getUserId(), RatingSummary.NONE))).sorted(Comparator.comparingInt(SearchResultResponse::visitTotal)
                 .thenComparingInt(SearchResultResponse::pricePerHour).thenComparing(r -> r.cleaner().name())).limit(MAX_RESULTS).toList();
     }
 
     @Transactional(readOnly = true)
     public PublicCleanerResponse get(UUID cleanerId) {
-        return cleaners.findById(cleanerId).filter(CleanerProfile::isVisible).map(CleanerService::toPublic)
+        return cleaners.findById(cleanerId).filter(CleanerProfile::isVisible).map(p -> CleanerService.toPublic(p, ratings.of(cleanerId)))
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Profile not found"));
     }
 
@@ -77,9 +81,9 @@ public class SearchService {
                 && p.getWorkDays().stream().anyMatch(d -> d.dayOfWeek() == date.getDayOfWeek());
     }
 
-    private static SearchResultResponse toResult(CleanerProfile p, Criteria c) {
+    private static SearchResultResponse toResult(CleanerProfile p, Criteria c, RatingSummary rating) {
         CityPrice price = p.priceIn(c.cityCode()).orElseThrow();
-        return new SearchResultResponse(CleanerService.toPublic(p), price.pricePerHour(), price.transportPrice(),
+        return new SearchResultResponse(CleanerService.toPublic(p, rating), price.pricePerHour(), price.transportPrice(),
                 visitTotal(price.pricePerHour(), price.transportPrice(), c.durationMinutes()));
     }
 
