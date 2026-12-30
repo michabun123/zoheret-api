@@ -54,7 +54,7 @@ Keep the second record: AWS renews the certificate with it.
 
 1. Store the Micropay token: AWS Console, Secrets Manager, new secret `zoheret/micropay-token`. Never put it in git or in a chat
 2. In `task.py`: `SMS_PROVIDER` = `micropay`, and add `'MICROPAY_TOKEN': 'micropay-token'` to the API's secrets
-3. Delete the invented demo people (phones `+9725090000…`)
+3. Delete the invented demo people (phones `+9725090000…`), their bookings first; their ratings are invented too
 4. Remove `SITE_PASSWORD` from `task.py`, then run `deploy.sh`
 
 ## Troubleshooting
